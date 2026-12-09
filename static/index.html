@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><link rel="manifest" href="/manifest.webmanifest"><title>BTC Smart Trader</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#eef2ff;font:15px system-ui,Arial}
+main{max-width:760px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1{font-size:22px;margin:8px 0}.muted{color:#9ca9c5;font-size:13px}.tag{background:#163b30;color:#8ff0c2;padding:6px 10px;border-radius:20px;font-size:12px}
+.card{background:#141f33;border:1px solid #263650;border-radius:16px;padding:16px;margin:14px 0}
+.price{font-size:30px;font-weight:750;margin:6px 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.metric{background:#0e192b;padding:12px;border-radius:12px}.metric b{display:block;font-size:18px;margin-top:5px}
+button{border:0;border-radius:12px;padding:13px 16px;font-weight:700;font-size:15px;width:100%;margin-top:8px}
+.buy{background:#16a36a;color:white}.sell{background:#d34c5a;color:white}.neutral{background:#2a3b58;color:#fff}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #263650}
+table{width:100%;font-size:12px;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid #263650;word-break:break-word}
+.notice{background:#332b18;color:#ffe2a0;padding:12px;border-radius:12px;font-size:13px;line-height:1.5}
+#status{color:#9ca9c5;font-size:13px;margin-top:10px}
+</style></head>
+<body><main>
+<div class="top"><div><div class="muted">TRỢ LÝ GIAO DỊCH</div><h1>₿ BTC Smart Trader</h1></div><span class="tag">PAPER MODE</span></div>
+<div class="notice">Chế độ mô phỏng: nút duyệt chỉ ghi giao dịch vào ví ảo. Ứng dụng này KHÔNG gửi lệnh mua/bán lên Binance và KHÔNG sử dụng tiền thật.</div>
+<section class="card"><div class="muted">BTC/USDT · Giá tham khảo</div><div class="price" id="price">Đang tải…</div><div id="signal" class="tag">Đang phân tích</div><p class="muted" id="reason">Đang lấy dữ liệu Binance Spot Testnet.</p>
+<div class="grid"><div class="metric"><span class="muted">RSI (14)</span><b id="rsi">—</b></div><div class="metric"><span class="muted">EMA 9</span><b id="ema9">—</b></div><div class="metric"><span class="muted">EMA 21</span><b id="ema21">—</b></div><div class="metric"><span class="muted">Khung nến</span><b>1 giờ</b></div></div>
+<button class="neutral" onclick="loadData()">Làm mới dữ liệu</button></section>
+<section class="card"><h3>Thông báo điện thoại</h3><p class="muted">Bật thông báo trên Chrome Android để nhận cảnh báo khi có tín hiệu mới.</p><button class="neutral" onclick="enablePush()">Bật thông báo trên điện thoại</button><div id="pushstatus" class="muted"></div></section><section class="card"><h3>Ví mô phỏng</h3><div class="grid"><div class="metric"><span class="muted">USDT còn lại</span><b id="usdt">—</b></div><div class="metric"><span class="muted">BTC đang giữ</span><b id="btc">—</b></div></div>
+<button class="buy" onclick="approve('BUY')">Duyệt MUA mô phỏng</button><button class="sell" onclick="approve('SELL')">Duyệt BÁN mô phỏng</button><button class="neutral" onclick="resetWallet()">Đặt lại ví mô phỏng</button><div id="status"></div></section>
+<section class="card"><h3>Lịch sử giao dịch</h3><div style="overflow-x:auto"><table><thead><tr><th>Thời gian</th><th>Lệnh</th><th>Giá</th><th>BTC</th></tr></thead><tbody id="trades"><tr><td colspan="4">Chưa có giao dịch</td></tr></tbody></table></div></section>
+<p class="muted">Tín hiệu EMA/RSI mang tính minh họa và không đảm bảo lợi nhuận. Dữ liệu thị trường Testnet có thể khác thị trường thật. Phiên bản 1.0 chưa có MACD, lệnh dừng lỗ tự động hay giao dịch tiền thật.</p>
+</main>
+<script>
+const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+async function loadData(){try{let r=await fetch('/api/dashboard');let j=await r.json();if(!r.ok)throw Error(j.detail||'Lỗi tải dữ liệu');
+let m=j.market,w=j.wallet;document.getElementById('price').textContent=fmt(m.price)+' USDT';
+let s=document.getElementById('signal');s.textContent='TÍN HIỆU: '+m.signal;s.style.background=m.signal==='BUY'?'#164b36':m.signal==='SELL'?'#552832':'#334155';
+document.getElementById('reason').textContent=m.reason;document.getElementById('rsi').textContent=fmt(m.rsi,1);
+document.getElementById('ema9').textContent=fmt(m.ema9);document.getElementById('ema21').textContent=fmt(m.ema21);
+document.getElementById('usdt').textContent=fmt(w.usdt,2);document.getElementById('btc').textContent=fmt(w.btc,8);
+document.getElementById('trades').innerHTML=j.trades.length?j.trades.map(t=>`<tr><td>${new Date(t.time).toLocaleString('vi-VN')}</td><td>${t.side}</td><td>${fmt(t.price)}</td><td>${fmt(t.qty,8)}</td></tr>`).join(''):'<tr><td colspan="4">Chưa có giao dịch</td></tr>';
+document.getElementById('status').textContent='Dữ liệu đã cập nhật.';
+}catch(e){document.getElementById('status').textContent='Lỗi: '+e.message;}}
+async function approve(side){if(!confirm('Xác nhận ghi lệnh '+side+' vào ví mô phỏng? Không có tiền thật được giao dịch.'))return;
+try{let r=await fetch('/api/approve/'+side,{method:'POST'}),j=await r.json();if(!r.ok)throw Error(j.detail||'Không thể duyệt');document.getElementById('status').textContent=j.message;loadData();}catch(e){document.getElementById('status').textContent=e.message;}}
+async function resetWallet(){if(!confirm('Đặt lại ví mô phỏng và xóa lịch sử?'))return;let r=await fetch('/api/reset',{method:'POST'});let j=await r.json();document.getElementById('status').textContent=j.message;loadData();}
+
+function b64ToBytes(v){const p='='.repeat((4-v.length%4)%4);const b=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(x=>x.charCodeAt(0)));}
+async function enablePush(){
+ const out=document.getElementById('pushstatus');
+ try{
+  if(!('serviceWorker' in navigator)||!('PushManager' in window))throw Error('Chrome Android chưa hỗ trợ Push API.');
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')throw Error('Bạn chưa cho phép thông báo. Hãy bật quyền thông báo cho trang trong Chrome.');
+  const reg=await navigator.serviceWorker.register('/sw.js');
+  const kr=await fetch('/api/push/public-key');const kd=await kr.json();if(!kr.ok)throw Error(kd.detail||'Không lấy được khóa thông báo.');
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(kd.publicKey)});
+  const rr=await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});
+  const rd=await rr.json();if(!rr.ok)throw Error(rd.detail||'Không đăng ký được thông báo.');
+  out.textContent='Đã bật thông báo trên điện thoại này.';
+ }catch(e){out.textContent='Chưa bật được: '+e.message;}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+loadData();setInterval(loadData,60000);
+</script></body></html>
